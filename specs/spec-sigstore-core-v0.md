@@ -233,8 +233,10 @@ V0 edge types:
 `trailing-preposition`: a slug must name the object it acts on, not end in a preposition).
 Direction is unchanged on all three — the catalog above deliberately reads as the verifier's
 walk outward from the entry, and the issuer edge's source is pinned by the hotlink. Edge ids
-derive from the slug, so migration `0003_retire_renamed_edge_types` deletes rows of the retired
-types on an upgraded grid; the consumer's next collection re-emits them under the new names.
+derive from the slug, so migration `0003_retire_renamed_edge_types` deleted rows of the retired
+types on an upgraded grid; the consumer's next collection re-emits them under the new names. That
+migration was retired by the TAP 0.6.0 reset to one `0001_baseline`: a fresh install never holds
+the retired types, so there is nothing for it to delete.
 
 The source side of `ATTESTED_BY_LOG_ENTRY` is intentionally polymorphic. The plugin
 declares the edge type but does not constrain which entity types may anchor a
