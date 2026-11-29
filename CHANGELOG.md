@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.6.0](https://github.com/unified-systems-com/sigstore-core-tap/compare/v0.5.5...v0.6.0) (2026-11-29)
+
+
+### ⚠ BREAKING CHANGES
+
+* needs TAP >= 0.6.0 and identity_core >= 0.2.0; a database holding the pre-reset chain must be reloaded.
+
+### Features
+
+* reset to one 0001_baseline at the TAP 0.6.0 floor ([bf45b98](https://github.com/unified-systems-com/sigstore-core-tap/commit/bf45b985ab445f49f07b90205d4e741c999f6883))
+
 ## [0.5.5](https://github.com/unified-systems-com/sigstore-core-tap/compare/v0.5.4...v0.5.5) (2026-11-25)
 
 
