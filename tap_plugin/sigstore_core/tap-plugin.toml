@@ -1,5 +1,5 @@
 manifest_version = "0"
-plugin_version = "0.5.5" # x-release-please-version
+plugin_version = "0.6.0" # x-release-please-version
 requires_tap = ">=0.6.0"  # the 0.6.0 reset: 0001_baseline depends on tap_grid 0001_baseline (COMPAT_FLOOR)
 slug = "sigstore_core"
 name = "TAP Sigstore Core"
@@ -23,7 +23,7 @@ REQUESTS_SIGSTORE_SIGNATURE__sigstore_core = "edges/REQUESTS_SIGSTORE_SIGNATURE.
 [[boot.records]]
 name = "ci"
 description = "RESERVED NAME (req-boot-bootstrap-ci-record): the stack this plugin's own tests run in — depends_on closure + self, offline, credential-free. The consumer flips self to editable."
-sha256 = "c50fe63d02b96b7569add6eaf90be5c8b7a4a61dde3ca81a7c72a9a88291c69a"
+sha256 = "e917174cf36b5d729fbf7e94d4ff9232c9981f125213bf937b937439ee729c40"
 
 [grift]
 dimension = "grift/dimension.grift.json"
