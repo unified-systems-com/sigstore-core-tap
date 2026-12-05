@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.1](https://github.com/unified-systems-com/sigstore-core-tap/compare/v0.6.0...v0.6.1) (2026-12-05)
+
+
+### Bug Fixes
+
+* **deps:** update dependency sigstore to v4.6.0 ([fda3937](https://github.com/unified-systems-com/sigstore-core-tap/commit/fda393790ea763a4d83d5932520d73ec83c43313))
+
 ## [0.6.0](https://github.com/unified-systems-com/sigstore-core-tap/compare/v0.5.5...v0.6.0) (2026-11-29)
 
 
