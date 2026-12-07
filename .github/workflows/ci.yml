@@ -28,6 +28,6 @@ jobs:
     # Pinned to unified-systems-com/tap v0.6.0 (9006ac12107c406fbf12a650dd4e8eb6492e86c9), the release this plugin's
     # 0001_baseline migration targets; plugin-ci's harness is the floor and runs `makemigrations --check`
     # over the plugin's models. Renovate does not track this pin: move it on purpose.
-    uses: unified-systems-com/tap/.github/workflows/plugin-ci.yml@4c715006f3a71a2442d68705e689978eed1760d7 # v0.6.0
+    uses: unified-systems-com/tap/.github/workflows/plugin-ci.yml@4e2699862dd3c0f28f580a8ddabe024b1979fe5c # v0.6.0
     with:
       plugin_slug: sigstore_core
