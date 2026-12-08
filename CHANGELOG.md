@@ -5,7 +5,7 @@
 
 ### ⚠ BREAKING CHANGES
 
-* verify_bundle and verify_dsse_bundle take a required keyword argument scratch_env (pass ctx.scratch_env()). Callers (github-core, samsite) must pass it.
+* verify_bundle and verify_dsse_bundle take a required keyword argument run_context (pass the run's ctx; it replaced the scratch_env mapping in review). Callers (github-core, samsite) must pass it.
 
 ### Bug Fixes
 
