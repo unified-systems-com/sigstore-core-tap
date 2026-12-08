@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.7.0](https://github.com/unified-systems-com/sigstore-core-tap/compare/v0.6.0...v0.7.0) (2026-12-08)
+
+
+### ⚠ BREAKING CHANGES
+
+* verify_bundle and verify_dsse_bundle take a required keyword argument scratch_env (pass ctx.scratch_env()). Callers (github-core, samsite) must pass it.
+
+### Bug Fixes
+
+* **deps:** update dependency sigstore to v4.6.0 ([fda3937](https://github.com/unified-systems-com/sigstore-core-tap/commit/fda393790ea763a4d83d5932520d73ec83c43313))
+* raise the tap floor to v0.7.1 (tap[#1760](https://github.com/unified-systems-com/sigstore-core-tap/issues/1760)); identity_core to v0.2.1 ([3b379b0](https://github.com/unified-systems-com/sigstore-core-tap/commit/3b379b0216a985b2bfa635b876f15466836e0604))
+* raise the tap floor to v0.7.1 (tap[#1760](https://github.com/unified-systems-com/sigstore-core-tap/issues/1760)); identity_core to v0.2.1 ([3a548fc](https://github.com/unified-systems-com/sigstore-core-tap/commit/3a548fc371deff249439ff49c1a559407ac5bbac))
+* take the run context, so the TUF cache is the run's own scratch ([b5d668c](https://github.com/unified-systems-com/sigstore-core-tap/commit/b5d668c53cd0f171113e305496f23b37e1c82287))
+
 ## [0.6.0](https://github.com/unified-systems-com/sigstore-core-tap/compare/v0.5.5...v0.6.0) (2026-11-29)
 
 
