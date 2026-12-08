@@ -18,17 +18,27 @@ DSSE envelope (in-toto attestations, e.g. the CycloneDX SBOM attestations GitHub
 Actions publishes). It applies the same Rekor-proof fence and the same policy
 translation, and returns the verified payload bytes. Reading the in-toto
 Statement out of that payload lives in ``sigstore_core.statement``.
+
+Both entry points take the calling run's ``ctx.scratch_env()``. sigstore-python keeps
+its TUF metadata and target cache under ``XDG_DATA_HOME`` and ``XDG_CACHE_HOME``, so
+the trust-root refresh runs with those set to the run's scratch and its files go
+with the run (req-sigstore-core-verify-9; tap's req-tap-plugin-datadir-scratch-env).
 """
 
 from __future__ import annotations
 
+import os
+import subprocess  # nosec B404 - runs this interpreter on a fixed program, never a shell (see _fetch_trusted_root)
+import sys
+import threading
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from functools import lru_cache
+from pathlib import Path
 from typing import Any
 
 import cryptography.x509 as x509
-from sigstore.models import Bundle, InvalidBundle
+from sigstore.models import Bundle, InvalidBundle, TrustedRoot
 from sigstore.verify import Verifier
 from sigstore.verify import policy as sigstore_policy
 
@@ -133,13 +143,92 @@ class DsseVerificationResult:
     parsed_bundle: Bundle | None = field(default=None, repr=False)
 
 
-@lru_cache(maxsize=1)
-def _get_verifier() -> Verifier:
-    """Cache the production Verifier — fetching the TUF trust root is heavy.
+#: The two variables sigstore-python reads, through ``platformdirs``, to place its TUF metadata
+#: (``$XDG_DATA_HOME/sigstore-python/tuf``) and its TUF target cache (``$XDG_CACHE_HOME/sigstore-python/tuf``).
+#: sigstore-python 4.6.0 takes no directory argument: these variables are its only option.
+TUF_ENV_VARS: tuple[str, ...] = ("XDG_DATA_HOME", "XDG_CACHE_HOME")
 
-    Spec: req-sigstore-core-verify-6.
+# Run in a child interpreter whose environment is the calling run's scratch environment, so the TUF
+# refresh writes into the run's scratch and nowhere else; this process's own environment is never changed.
+# It writes the TUF-verified trusted root to the path it is given. ``_inner`` is the protobuf-backed
+# model behind sigstore-python's TrustedRoot: the same upstream-containment seam as ``_log_entry_inner``.
+_TRUST_ROOT_PROGRAM = (
+    "import sys\n"
+    "from pathlib import Path\n"
+    "from sigstore.models import ClientTrustConfig\n"
+    "Path(sys.argv[1]).write_text(ClientTrustConfig.production().trusted_root._inner.to_json())\n"
+)
+
+
+class TrustRootUnavailable(Exception):
+    """The production trust root could not be fetched through TUF into the run's scratch."""
+
+
+def _checked_scratch_env(scratch_env: Mapping[str, str]) -> dict[str, str]:
+    """The caller's run scratch environment, refused unless it places both TUF directories.
+
+    Spec: req-sigstore-core-verify-9. Raises ``ValueError``: a missing or unusable scratch
+    environment is a caller error, never a verification verdict.
     """
-    return Verifier.production()
+    if not isinstance(scratch_env, Mapping):
+        raise ValueError("scratch_env must be the run's ctx.scratch_env() mapping")
+    env = {str(k): str(v) for k, v in scratch_env.items()}
+    for name in TUF_ENV_VARS:
+        value = env.get(name, "")
+        if not value or not Path(value).is_absolute() or not Path(value).is_dir():
+            raise ValueError(
+                f"scratch_env[{name!r}] must name an existing absolute directory in the run's scratch "
+                f"(pass ctx.scratch_env()); got {value!r}"
+            )
+    return env
+
+
+def _fetch_trusted_root(scratch_env: Mapping[str, str]) -> TrustedRoot:
+    """Fetch the production trust root through TUF, keeping every TUF file in the run's scratch.
+
+    Spec: req-sigstore-core-verify-9. The child inherits this process's environment (proxy and CA
+    settings included) with the run's scratch environment laid over it.
+    """
+    out_dir = Path(scratch_env["XDG_CACHE_HOME"]) / "sigstore-core"
+    out_dir.mkdir(mode=0o700, exist_ok=True)
+    out = out_dir / "trusted_root.json"
+    completed = subprocess.run(  # nosec B603 - fixed program, this interpreter, no shell
+        [sys.executable, "-I", "-c", _TRUST_ROOT_PROGRAM, str(out)],
+        env={**os.environ, **scratch_env},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if completed.returncode != 0:
+        lines = completed.stderr.strip().splitlines()
+        reason = lines[-1] if lines else f"exit status {completed.returncode}"
+        raise TrustRootUnavailable(f"TUF trust-root refresh failed: {reason}")
+    return TrustedRoot.from_file(str(out))
+
+
+_verifier_lock = threading.Lock()
+_verifier: Verifier | None = None
+
+
+def _get_verifier(scratch_env: Mapping[str, str]) -> Verifier:
+    """The production Verifier, built once per worker process — fetching the TUF trust root is heavy.
+
+    Spec: req-sigstore-core-verify-6, req-sigstore-core-verify-9. The first call fetches the trust root
+    into the calling run's scratch; later calls reuse the verifier and write nothing. A failed fetch is
+    not cached, so the next call tries again.
+    """
+    global _verifier
+    with _verifier_lock:
+        if _verifier is None:
+            _verifier = Verifier(trusted_root=_fetch_trusted_root(scratch_env))
+        return _verifier
+
+
+def _reset_verifier() -> None:
+    """Forget the cached Verifier (tests)."""
+    global _verifier
+    with _verifier_lock:
+        _verifier = None
 
 
 def _utc_now_iso() -> str:
@@ -319,23 +408,31 @@ def verify_bundle(
     bundle_bytes: bytes,
     *,
     policy: VerificationPolicy,
+    scratch_env: Mapping[str, str],
 ) -> VerificationResult:
     """Verify a Sigstore signature bundle against the given policy.
 
     Spec: req-sigstore-core-verify (canonical function),
     req-sigstore-core-verify-3 (never raises on verification failure),
     req-sigstore-core-verify-4 (failure code surfaced),
-    req-sigstore-core-verify-5 (Rekor-backed only).
+    req-sigstore-core-verify-5 (Rekor-backed only),
+    req-sigstore-core-verify-9 (TUF cache in the run's scratch).
 
     Args:
         body: The artifact bytes being verified (the signed content).
         bundle_bytes: The Sigstore bundle JSON bytes (the .bundle file contents).
         policy: A TAP-side policy descriptor — currently only ``GitHubWorkflowPolicy``.
+        scratch_env: The calling run's ``ctx.scratch_env()``. The first verification in a worker
+            fetches the TUF trust root into its ``XDG_DATA_HOME`` and ``XDG_CACHE_HOME``.
 
     Returns:
         A ``VerificationResult``. A parseable-but-failed bundle never raises;
         ``signature_verified`` is set to ``False`` with ``failure_code`` populated.
+
+    Raises:
+        ValueError: ``scratch_env`` does not name both TUF directories (a caller error).
     """
+    env = _checked_scratch_env(scratch_env)
     verified_at = _utc_now_iso()
     result = VerificationResult(signature_verified=None, verified_at=verified_at)
 
@@ -372,7 +469,7 @@ def verify_bundle(
 
     try:
         sigstore_pol = _translate_policy(policy)
-        _get_verifier().verify_artifact(body, bundle=bundle, policy=sigstore_pol)
+        _get_verifier(env).verify_artifact(body, bundle=bundle, policy=sigstore_pol)
     except Exception as exc:  # noqa: BLE001  # see req-sigstore-core-verify-3
         result.signature_verified = False
         result.failure_code = _classify_failure(exc)
@@ -433,6 +530,7 @@ def verify_dsse_bundle(
     bundle_bytes: bytes,
     *,
     policy: VerificationPolicy,
+    scratch_env: Mapping[str, str],
     expected_payload_type: str | None = IN_TOTO_PAYLOAD_TYPE,
 ) -> DsseVerificationResult:
     """Verify a Sigstore bundle carrying a DSSE envelope and return its payload.
@@ -441,7 +539,8 @@ def verify_dsse_bundle(
     req-sigstore-core-dsse-3 (never raises on verification failure),
     req-sigstore-core-dsse-4 (failure code surfaced),
     req-sigstore-core-dsse-5 (Rekor-backed only),
-    req-sigstore-core-dsse-6 (policy parity), req-sigstore-core-dsse-7 (payloadType).
+    req-sigstore-core-dsse-6 (policy parity), req-sigstore-core-dsse-7 (payloadType),
+    req-sigstore-core-dsse-11 (TUF cache in the run's scratch).
 
     Unlike ``verify_bundle`` there is no ``body`` argument: the signed content IS
     the envelope payload, which this function returns once the signature, cert
@@ -450,13 +549,18 @@ def verify_dsse_bundle(
     Args:
         bundle_bytes: The Sigstore bundle JSON bytes (v0.3 with ``dsseEnvelope``).
         policy: A TAP-side policy descriptor (``GitHubWorkflowPolicy``).
+        scratch_env: The calling run's ``ctx.scratch_env()``, as for ``verify_bundle``.
         expected_payload_type: The DSSE ``payloadType`` the caller will accept
             (default: in-toto). ``None`` disables the check; sigstore-python itself
             does not validate it, and the type is signed (it is part of the DSSE PAE).
 
     Returns:
         A ``DsseVerificationResult``; never raises on a parseable bundle.
+
+    Raises:
+        ValueError: ``scratch_env`` does not name both TUF directories (a caller error).
     """
+    env = _checked_scratch_env(scratch_env)
     result = DsseVerificationResult(signature_verified=None, verified_at=_utc_now_iso())
 
     try:
@@ -504,7 +608,7 @@ def verify_dsse_bundle(
             result.failure_code = "policy_mismatch"
             result.failure_detail = str(exc) or type(exc).__name__
             return result
-        payload_type, payload = _get_verifier().verify_dsse(bundle, sigstore_pol)
+        payload_type, payload = _get_verifier(env).verify_dsse(bundle, sigstore_pol)
     except Exception as exc:  # noqa: BLE001  # see req-sigstore-core-dsse-3
         result.signature_verified = False
         result.failure_code = _classify_dsse_failure(exc)

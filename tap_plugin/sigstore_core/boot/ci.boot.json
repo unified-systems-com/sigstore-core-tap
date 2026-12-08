@@ -1,6 +1,11 @@
 {
   "version": 1,
-  "description": "sigstore_core CI record (req-boot-bootstrap-ci-record, tap#365) — the stack this plugin's own tests run in, and the one claim per-plugin CI is allowed to make: that sigstore_core is correct against the dependencies it DECLARES and nothing else. Install set is exactly the depends_on closure (identity_core) plus sigstore_core itself; the consumer flips the self entry to editable so the CHECKOUT under test runs, not the pinned revision. Population is empty: this plugin ships no GRIFT to seed. DELIBERATELY EXCLUDED: every other plugin, all credentials, all required_secrets, and any population step that reaches the network — so a fork can run this lane and a nightly cannot flake on a third party (req-boot-bootstrap-ci-record-5). Reproduce CI exactly: spawn --from 'git+https://github.com/unified-systems-com/sigstore-core-tap@<release tag>#ci' --dev-plugins sigstore_core",
+  "identity": {
+    "grid_id": "environment",
+    "secret_key": "environment",
+    "note": "Development and CI: TAP_GRID_ID and SECRET_KEY come from the environment, and no initializer runs (tap#1731)."
+  },
+  "description": "sigstore_core CI record (req-boot-bootstrap-ci-record, tap#365) — the stack this plugin's own tests run in, and the one claim per-plugin CI is allowed to make: that sigstore_core is correct against the dependencies it DECLARES and nothing else. Install set is exactly the depends_on closure (identity_core, pinned at its released tag v0.2.1, its release on the TAP 0.7.1 floor (tap#1760)) plus sigstore_core itself; the consumer flips the self entry to editable so the CHECKOUT under test runs, not the pinned revision. Population is empty: this plugin ships no GRIFT to seed. DELIBERATELY EXCLUDED: every other plugin, all credentials, all required_secrets, and any population step that reaches the network — so a fork can run this lane and a nightly cannot flake on a third party (req-boot-bootstrap-ci-record-5). Reproduce CI exactly: spawn --from 'git+https://github.com/unified-systems-com/sigstore-core-tap@<release tag>#ci' --dev-plugins sigstore_core",
   "install": {
     "plugins": [
       {
@@ -9,8 +14,8 @@
         "source": {
           "type": "git",
           "url": "https://github.com/unified-systems-com/identity-core-tap",
-          "rev": "v0.2.0",
-          "commit": "3a6a695c4ef2b7f3149bd46684c6210b99d0836f"
+          "rev": "v0.2.1",
+          "commit": "c9ff3babf2f1d5dcb5bc5aa0d477540580589ef8"
         }
       },
       {
