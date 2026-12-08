@@ -14,7 +14,8 @@ dependencies = [
     "sigstore==4.6.0",
     # Edge/vocabulary dependency: IDENTITY_VOUCHED_BY_ISSUER targets identity_core__oidc_issuer.
     # Co-install so the type is registered (no code import — pure endpoint reference).
-    "identity-core-tap",
+    # Floor 0.2.1: identity_core's release on the TAP 0.7.1 floor (tap#1760).
+    "identity-core-tap>=0.2.1",
 ]
 
 [project.entry-points."tap.plugins"]

@@ -14,6 +14,7 @@ from __future__ import annotations
 import dataclasses
 
 import pytest
+from tap_plugin.sigstore_core.tests.conftest import ScratchRun
 from tap_plugin.sigstore_core.verify import (
     GitHubWorkflowPolicy,
     VerificationResult,
@@ -62,8 +63,8 @@ class TestVerifyBundleParseFailure:
             github_repository="example/repo",
         )
 
-    def test_garbage_bytes_yield_bundle_parse_failure(self) -> None:
-        result = verify_bundle(b"hello world", b"not a bundle", policy=self._policy())
+    def test_garbage_bytes_yield_bundle_parse_failure(self, run_context: ScratchRun) -> None:
+        result = verify_bundle(b"hello world", b"not a bundle", run_context=run_context, policy=self._policy())
         assert result.signature_verified is None
         assert result.failure_code == "bundle_parse"
         assert result.failure_detail != ""
@@ -74,20 +75,20 @@ class TestVerifyBundleParseFailure:
         assert result.rekor_log_index == ""
         assert result.parsed_bundle is None
 
-    def test_empty_bundle_yields_bundle_parse_failure(self) -> None:
-        result = verify_bundle(b"", b"", policy=self._policy())
+    def test_empty_bundle_yields_bundle_parse_failure(self, run_context: ScratchRun) -> None:
+        result = verify_bundle(b"", b"", run_context=run_context, policy=self._policy())
         assert result.signature_verified is None
         assert result.failure_code == "bundle_parse"
         assert result.parsed_bundle is None
 
-    def test_invalid_json_yields_bundle_parse_failure(self) -> None:
-        result = verify_bundle(b"x", b'{"not": "a sigstore bundle"}', policy=self._policy())
+    def test_invalid_json_yields_bundle_parse_failure(self, run_context: ScratchRun) -> None:
+        result = verify_bundle(b"x", b'{"not": "a sigstore bundle"}', run_context=run_context, policy=self._policy())
         assert result.signature_verified is None
         assert result.failure_code == "bundle_parse"
 
-    def test_verified_at_always_populated(self) -> None:
+    def test_verified_at_always_populated(self, run_context: ScratchRun) -> None:
         """verified_at is populated even on parse failure (it's when *we* tried)."""
-        result = verify_bundle(b"x", b"garbage", policy=self._policy())
+        result = verify_bundle(b"x", b"garbage", run_context=run_context, policy=self._policy())
         assert result.verified_at != ""
         # ISO 8601 UTC, ends with Z.
         assert result.verified_at.endswith("Z")

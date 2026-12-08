@@ -7,8 +7,8 @@
 - **Description:** Library plugin that owns Sigstore-ecosystem models, edges, and the canonical TAP-side helpers for verifying Sigstore signature bundles and decomposing them into graph data.
 - **Shape:** Library plugin. v0 registers no collector, no panel, and no page.
 - **Public Python API:**
-  - `sigstore_core.verify.verify_bundle(body, bundle, *, policy)` — verifies a Sigstore bundle; returns a `VerificationResult`. See `req-sigstore-core-verify`.
-  - `sigstore_core.verify.verify_dsse_bundle(bundle, *, policy, expected_payload_type=...)` — verifies a Sigstore bundle carrying a DSSE envelope (in-toto attestation) and returns the verified payload bytes in a `DsseVerificationResult`. See `req-sigstore-core-dsse`.
+  - `sigstore_core.verify.verify_bundle(body, bundle, *, policy, run_context)` — verifies a Sigstore bundle; returns a `VerificationResult`. `run_context` is the calling run's `ctx`. See `req-sigstore-core-verify`.
+  - `sigstore_core.verify.verify_dsse_bundle(bundle, *, policy, run_context, expected_payload_type=...)` — verifies a Sigstore bundle carrying a DSSE envelope (in-toto attestation) and returns the verified payload bytes in a `DsseVerificationResult`. See `req-sigstore-core-dsse`.
   - `sigstore_core.statement.extract_predicate(payload, *, expected_subject_sha256, expected_predicate_type)` — checks a verified in-toto Statement's subject digest and `predicateType` and returns the exact predicate bytes. See `req-sigstore-core-statement`.
   - `sigstore_core.decompose.bundle_to_grift_fragment(result, *, anchor_entity_id, policy, dimensions, signing_identity_entity_id=None)` — turns a verified bundle into a `GriftFragment` callers merge into their own GRIFT batch. See `req-sigstore-core-decompose`.
 - **Models** (see `req-sigstore-core-models`): `rekor_log_entry`, `sigstore_ca`.
@@ -351,7 +351,7 @@ explicitly deferred in non-goals.
 | ACID | Title | Status | Description | Notes |
 | --- | --- | :---: | --- | --- |
 | req-sigstore-core-no-collector-1 | No Collector Registered | Implemented | `plugins/sigstore_core/apps.py` registers no collector capability with `tap_cares` in v0. | |
-| req-sigstore-core-no-collector-2 | No Network Calls | Implemented | The plugin's helpers issue no outbound network calls of their own beyond the TUF trust-root refresh that `sigstore-python` performs internally. | |
+| req-sigstore-core-no-collector-2 | No Network Calls | Implemented | The plugin's helpers issue no outbound network calls of their own beyond the TUF trust-root refresh that `sigstore-python` performs, which runs in a child interpreter whose cache directories are the calling run's scratch (`req-sigstore-core-verify-9`). | |
 
 ### Verify Helper
 ----
@@ -370,6 +370,7 @@ def verify_bundle(
     bundle: bytes,
     *,
     policy: VerificationPolicy,
+    run_context: RunContext,
 ) -> VerificationResult
 ```
 
@@ -408,11 +409,35 @@ Behavior:
 - Verification never raises on a parseable-but-failed bundle. Unexpected
   exceptions from `sigstore-python` are caught and recorded as
   `signature_verified=False`, `failure_code="unexpected"`.
-- The internal `Verifier.production()` instance is cached per worker lifetime
-  (TUF trust root fetching is expensive; one verifier per process is plenty).
+- The internal production `Verifier` is cached per worker lifetime (TUF trust
+  root fetching is expensive; one verifier per process is plenty).
+- `run_context` is required: the calling run's `ctx` (a `tap_cares` `RunContext`).
+  Anything else raises `TypeError` before the bundle is read: it is a caller
+  error, not a verdict. The scratch is asked of the run itself, so the TUF files
+  go to that run's own scratch by construction, never to a path the caller chose.
+  Only the first verification in a worker asks; later calls create no scratch.
+  A context with no run behind it (core refuses its scratch) yields a verdict,
+  `failure_code="unexpected"`, and writes nothing.
 
-The function does not write to the graph. Its only effects are the trust-root
-refresh side-effect inside `sigstore-python` and the returned result.
+The function does not write to the graph. Its only effects are the TUF
+trust-root refresh, whose files land in the calling run's scratch
+(`req-sigstore-core-verify-9`), and the returned result.
+
+**Where the TUF cache lives** (tap's plugin storage standard, owner ruling PS3,
+`req-tap-plugin-datadir-scratch-env`). `sigstore-python` 4.6.0 keeps its TUF
+metadata under `$XDG_DATA_HOME/sigstore-python/tuf` and its target cache under
+`$XDG_CACHE_HOME/sigstore-python/tuf`, resolved through `platformdirs`; it
+takes no directory argument, so those two variables are its only option. Left
+alone they resolve to the home directory in the container's writable layer,
+which is lost on recreate and never cleaned. The first verification in a worker
+fetches the production trust root in a child interpreter whose environment is
+this process's with the run's `ctx.scratch_env()` laid over it, so every TUF file goes
+with the run, and this process's own environment is never changed (other threads
+may be reading it). The child writes the TUF-verified trusted root inside the
+run's scratch, and the worker builds its `Verifier` from it. The cache is used
+only inside that one fetch, so run scratch is the right home, not a declared
+`cache` `[data_directory]`: nothing needs it after the run, and refetching costs
+one small TUF refresh per worker, as an online refresh already did per worker.
 
 #### Acceptance Criteria
 
@@ -423,9 +448,10 @@ refresh side-effect inside `sigstore-python` and the returned result.
 | req-sigstore-core-verify-3 | Never Raises On Verification Failure | Implemented | A parseable bundle that fails verification yields `signature_verified=False`, not an exception. | |
 | req-sigstore-core-verify-4 | Failure Code Surfaced | Implemented | A failed verification populates `failure_code` and `failure_detail` so callers can distinguish failure modes without parsing the detail string. | |
 | req-sigstore-core-verify-5 | Rekor-Backed Only | Implemented | A parseable bundle lacking a Rekor inclusion proof yields `signature_verified=False`, `failure_code="no_rekor_proof"`. RFC3161 timestamp-only verification is deferred. | |
-| req-sigstore-core-verify-6 | Verifier Cached | Implemented | The `sigstore.verify.Verifier` instance is cached per worker lifetime. | |
+| req-sigstore-core-verify-6 | Verifier Cached | Implemented | The `sigstore.verify.Verifier` instance is cached per worker lifetime. A failed trust-root fetch is not cached, so the next call tries again. | |
 | req-sigstore-core-verify-7 | No Graph Writes | Implemented | `verify_bundle` performs no graph reads or writes. | |
 | req-sigstore-core-verify-8 | Consumers Migrated | Implemented | Once this helper is live, any pre-existing in-consumer verify modules are removed and their callers switched to `sigstore_core.verify.verify_bundle`. | Per-consumer migration steps live in each consumer plugin's own spec. |
+| req-sigstore-core-verify-9 | TUF Cache In Run Scratch | Implemented | `verify_bundle` and `verify_dsse_bundle` require `run_context`, the calling run's `ctx`; anything else is a `TypeError`. The first trust-root fetch in a worker runs in a child interpreter whose environment carries that run's `ctx.scratch_env()` (HOME, TMPDIR and the XDG homes), so no TUF file is written outside the run's scratch and this process's environment is unchanged. | Plugin storage standard, tap#1760 (PS3). Breaking: callers (github-core, samsite) pass `run_context=ctx`. |
 
 ### DSSE Verify Helper
 
@@ -445,6 +471,7 @@ def verify_dsse_bundle(
     bundle_bytes: bytes,
     *,
     policy: VerificationPolicy,
+    run_context: RunContext,
     expected_payload_type: str | None = "application/vnd.in-toto+json",
 ) -> DsseVerificationResult
 ```
@@ -476,7 +503,8 @@ mismatch is always `policy_mismatch`; other `sigstore-python` failures, which
 share one exception class, are classified from the message.
 
 The function does not write to the graph and issues no network calls beyond the
-TUF trust-root refresh inside `sigstore-python`.
+TUF trust-root refresh inside `sigstore-python`, which keeps its files in the
+calling run's scratch exactly as for `verify_bundle` (`req-sigstore-core-verify-9`).
 
 #### Acceptance Criteria
 
@@ -492,6 +520,7 @@ TUF trust-root refresh inside `sigstore-python`.
 | req-sigstore-core-dsse-8 | Log Metadata From A Real Bundle | Implemented | `rekor_log_index`, `log_key_id`, `integrated_time` and `entry_kind` are populated from a real DSSE bundle. | Covers the DSSE half of `req-sigstore-core-testing-backlog-6`. |
 | req-sigstore-core-dsse-9 | Verifier Shared And Cached | Implemented | `verify_dsse_bundle` uses the same per-worker cached `Verifier` as `verify_bundle` (`req-sigstore-core-verify-6`). | |
 | req-sigstore-core-dsse-10 | Real-Bundle Tests, Offline By Default | Implemented | Tests verify two real recorded GitHub attestation bundles (two different signer workflows) with the real `Verifier` built from a vendored public-good `trusted_root.json`, so negative cases (tampered payload, wrong repository, ref, SHA, issuer, identity, wrong `payloadType`, no Rekor proof) exercise real cryptography with no network. One live test using the production TUF trust root is skipped unless `SIGSTORE_CORE_LIVE=1`. | Fixtures carry a `SOURCE` note in the test module. The vendored root is a test fixture only; production verification always uses the TUF-delivered root. |
+| req-sigstore-core-dsse-11 | TUF Cache In Run Scratch | Implemented | `verify_dsse_bundle` requires `run_context` and fetches the trust root exactly as `req-sigstore-core-verify-9` says. The live test checks that the TUF metadata and target cache landed under the run's `XDG_DATA_HOME` and `XDG_CACHE_HOME`. | |
 
 ### In-Toto Statement Helper
 

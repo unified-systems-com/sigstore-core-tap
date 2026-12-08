@@ -14,8 +14,8 @@ into `sigstore_core` to verify and decompose.
 - Models — `rekor_log_entry`, `sigstore_ca`
 - Edge types — `ATTESTED_BY_LOG_ENTRY`, `CERT_ISSUED_BY_CA`, `SIGNED_BY_IDENTITY`
 - Python API:
-  - `sigstore_core.verify.verify_bundle(body, bundle, *, policy)` — canonical Sigstore-bundle verifier
-  - `sigstore_core.verify.verify_dsse_bundle(bundle, *, policy)` — verifier for DSSE-envelope bundles (in-toto attestations); returns the verified payload bytes
+  - `sigstore_core.verify.verify_bundle(body, bundle, *, policy, run_context)` — canonical Sigstore-bundle verifier; `run_context` is the calling run's `ctx`, whose scratch holds the TUF trust-root cache
+  - `sigstore_core.verify.verify_dsse_bundle(bundle, *, policy, run_context)` — verifier for DSSE-envelope bundles (in-toto attestations); returns the verified payload bytes
   - `sigstore_core.statement.extract_predicate(payload, *, expected_subject_sha256, expected_predicate_type)` — checks a verified in-toto Statement and returns the exact predicate bytes (the content-digest input)
   - `sigstore_core.decompose.bundle_to_grift_fragment(...)` — turn a verified bundle into a GRIFT fragment callers merge into their own batch
 

@@ -1,12 +1,12 @@
 manifest_version = "0"
 plugin_version = "0.6.0" # x-release-please-version
-requires_tap = ">=0.6.0"  # the 0.6.0 reset: 0001_baseline depends on tap_grid 0001_baseline (COMPAT_FLOOR)
+requires_tap = ">=0.7.1"  # fleet floor (tap#1760); first floored at 0.6.0 by the reset: 0001_baseline depends on tap_grid 0001_baseline (COMPAT_FLOOR)
 slug = "sigstore_core"
 name = "TAP Sigstore Core"
 description = "Sigstore-ecosystem models and the canonical TAP-side helpers for verifying Sigstore signature bundles and decomposing them into graph data."
 
 depends_on = [
-    { slug = "identity_core", note = "IDENTITY_VOUCHED_BY_ISSUER targets the identity_core__oidc_issuer type (edge/vocabulary dependency — no code import); needs the type registered." },
+    { slug = "identity_core", min_version = "0.2.1", note = "IDENTITY_VOUCHED_BY_ISSUER targets the identity_core__oidc_issuer type (edge/vocabulary dependency — no code import); needs the type registered. Floor v0.2.1: its release on the TAP 0.7.1 floor (tap#1760)." },
 ]
 
 [models]
@@ -23,7 +23,7 @@ REQUESTS_SIGSTORE_SIGNATURE__sigstore_core = "edges/REQUESTS_SIGSTORE_SIGNATURE.
 [[boot.records]]
 name = "ci"
 description = "RESERVED NAME (req-boot-bootstrap-ci-record): the stack this plugin's own tests run in — depends_on closure + self, offline, credential-free. The consumer flips self to editable."
-sha256 = "e917174cf36b5d729fbf7e94d4ff9232c9981f125213bf937b937439ee729c40"
+sha256 = "3464c8d26a84f7ccafb31549efe27ba00a137cabeea8e51b61658f51119da8e8"
 
 [grift]
 dimension = "grift/dimension.grift.json"
