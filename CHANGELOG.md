@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.8.0](https://github.com/unified-systems-com/sigstore-core-tap/compare/v0.7.0...v0.8.0) (2026-12-31)
+
+
+### ⚠ BREAKING CHANGES
+
+* requires tap 0.10 and identity_core 0.3.0; tap 0.9 and earlier are no longer supported.
+
+### Bug Fixes
+
+* run on tap 0.10 ([e6bb46a](https://github.com/unified-systems-com/sigstore-core-tap/commit/e6bb46a5cadeded27cce6e556809ab443ecea635))
+
 ## [0.7.0](https://github.com/unified-systems-com/sigstore-core-tap/compare/v0.6.0...v0.7.0) (2026-12-08)
 
 
