@@ -25,10 +25,9 @@ jobs:
     permissions:
       contents: read
       security-events: write
-    # Pinned to unified-systems-com/tap v0.10.0-rc.1 (2ec962621b5826807c46a040c4c0dda9374ae2cc), the first 0.10
-    # candidate and this plugin's manifest floor (requires_tap >= 0.10.0-rc.1); the pin moves to the v0.10.0 commit
-    # when 0.10.0 is final. plugin-ci's harness is the floor and runs `makemigrations --check` over the plugin's
+    # Pinned to unified-systems-com/tap v0.10.0 (b15990524e3b4fd4191ae5fe238a7c6e19e884dd)
+    # and this plugin's manifest floor (requires_tap >= 0.10.0). plugin-ci's harness is the floor and runs `makemigrations --check` over the plugin's
     # models. Renovate does not track this pin: move it on purpose.
-    uses: unified-systems-com/tap/.github/workflows/plugin-ci.yml@2ec962621b5826807c46a040c4c0dda9374ae2cc # v0.10.0-rc.1
+    uses: unified-systems-com/tap/.github/workflows/plugin-ci.yml@b15990524e3b4fd4191ae5fe238a7c6e19e884dd # v0.10.0
     with:
       plugin_slug: sigstore_core
