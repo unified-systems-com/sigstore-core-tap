@@ -15,8 +15,8 @@
         "source": {
           "type": "git",
           "url": "https://github.com/unified-systems-com/identity-core-tap",
-          "rev": "v0.3.0",
-          "commit": "8f77a10c19c89c20b67cb742fa6606713b4a4cb2"
+          "rev": "v0.3.1",
+          "commit": "662971ae545ac8ada3479fe031005b829bcd199b"
         }
       },
       {
