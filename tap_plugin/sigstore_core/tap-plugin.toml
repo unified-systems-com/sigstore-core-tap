@@ -23,7 +23,7 @@ REQUESTS_SIGSTORE_SIGNATURE__sigstore_core = "edges/REQUESTS_SIGSTORE_SIGNATURE.
 [[boot.records]]
 name = "ci"
 description = "RESERVED NAME (req-boot-bootstrap-ci-record): the stack this plugin's own tests run in — depends_on closure + self, no credential and no third-party call. The consumer flips self to editable."
-sha256 = "a29b4b791de5bee3a1d220850ae98cf798c10949fbdbc7a16cbdb70c34f613dd"
+sha256 = "f3b3054ae68ea157690c03f41f5b35775ff9ee56fb50b37c092c5aa7917248d3"
 
 [grift]
 dimension = "grift/dimension.grift.json"
