@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.8.1](https://github.com/unified-systems-com/sigstore-core-tap/compare/v0.8.0...v0.8.1) (2027-01-02)
+
+
+### Bug Fixes
+
+* require tap 0.10.0 ([10d1ee7](https://github.com/unified-systems-com/sigstore-core-tap/commit/10d1ee79e30aaed1a685d48ca0b9ce06a2b92ccb))
+* require tap 0.10.0 ([24b2679](https://github.com/unified-systems-com/sigstore-core-tap/commit/24b267954a9ab5942b5652dab9cfaf81f470eeb7))
+
 ## [0.8.0](https://github.com/unified-systems-com/sigstore-core-tap/compare/v0.7.0...v0.8.0) (2026-12-31)
 
 
